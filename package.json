@@ -1,0 +1,11 @@
+{
+  "name": "agent-workflow-comparator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Compare multi-agent workflows across OpenAI, Gemini, and Claude with latency, token usage, and communication traces.",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  }
+}

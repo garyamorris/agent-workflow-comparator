@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Workflow Comparator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f;
+      --panel: #0d1727;
+      --panel-2: #111d31;
+      --border: #23324b;
+      --text: #e8eefc;
+      --muted: #96a3bf;
+      --accent: #7dd3fc;
+      --good: #4ade80;
+      --warn: #fbbf24;
+      --bad: #fb7185;
+      --shadow: 0 20px 60px rgba(0,0,0,.35);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at top, rgba(125, 211, 252, 0.08), transparent 32%),
+        linear-gradient(180deg, #040915, #07111f 45%, #081423);
+      color: var(--text);
+    }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 32px 20px 48px; }
+    header { display: flex; justify-content: space-between; gap: 20px; align-items: flex-end; margin-bottom: 24px; }
+    h1 { margin: 0; font-size: clamp(28px, 3vw, 44px); line-height: 1.05; }
+    .sub { color: var(--muted); max-width: 900px; margin-top: 10px; line-height: 1.55; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid var(--border); background: rgba(13,23,39,.8);
+      padding: 8px 12px; border-radius: 999px; color: var(--muted);
+      box-shadow: var(--shadow);
+    }
+    .grid { display: grid; grid-template-columns: 1.12fr .88fr; gap: 20px; }
+    .card { background: rgba(13,23,39,.92); border: 1px solid var(--border); border-radius: 18px; padding: 18px; box-shadow: var(--shadow); }
+    .stack { display: grid; gap: 16px; }
+    label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+    textarea, input, select {
+      width: 100%; border-radius: 14px; border: 1px solid var(--border); background: #081121; color: var(--text);
+      padding: 14px 14px; font: inherit; outline: none;
+    }
+    textarea { min-height: 180px; resize: vertical; line-height: 1.5; }
+    textarea:focus, input:focus, select:focus { border-color: rgba(125, 211, 252, .8); box-shadow: 0 0 0 3px rgba(125, 211, 252, .12); }
+    .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button { appearance: none; border: 0; border-radius: 14px; padding: 13px 16px; background: linear-gradient(135deg, #38bdf8, #60a5fa); color: #04111e; font-weight: 800; cursor: pointer; }
+    button.secondary { background: #13233b; color: var(--text); border: 1px solid var(--border); }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .hint { color: var(--muted); font-size: 13px; }
+    .status { padding: 10px 12px; border-radius: 12px; background: rgba(8,17,33,.8); border: 1px solid var(--border); color: var(--muted); }
+    .status strong { color: var(--text); }
+    .providers { display: grid; gap: 14px; }
+    .provider { border: 1px solid var(--border); border-radius: 16px; background: rgba(8,17,33,.72); padding: 14px; }
+    .provider h3 { margin: 0 0 8px; display:flex; justify-content:space-between; gap:10px; align-items:center; }
+    .pill { font-size: 12px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 4px 8px; }
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+    .metric { padding: 10px; border-radius: 12px; background: #0b1627; border: 1px solid var(--border); }
+    .metric span { display:block; color: var(--muted); font-size: 12px; margin-bottom: 3px; }
+    .metric strong { font-size: 18px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 10px; }
+    .tab { border: 1px solid var(--border); background: #0b1627; color: var(--text); padding: 8px 10px; border-radius: 999px; cursor:pointer; }
+    .tab.active { background: rgba(125,211,252,.14); border-color: rgba(125,211,252,.35); }
+    .transcript { display: grid; gap: 10px; }
+    .turn { border: 1px solid var(--border); background: #091423; border-radius: 14px; padding: 12px; }
+    .turn-top { display:flex; justify-content:space-between; gap:12px; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    pre { white-space: pre-wrap; word-break: break-word; margin: 0; line-height: 1.5; font-family: inherit; color: var(--text); }
+    .result { color: var(--text); line-height: 1.6; }
+    .compare-table { width: 100%; border-collapse: collapse; overflow: hidden; border: 1px solid var(--border); border-radius: 16px; }
+    .compare-table th, .compare-table td { text-align:left; padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .compare-table th { color: var(--muted); font-size: 12px; letter-spacing: .02em; }
+    .tag { display:inline-flex; padding: 4px 8px; border-radius: 999px; background:#102036; border:1px solid var(--border); font-size:12px; color:var(--muted); }
+    .error { color: #fecaca; }
+    @media (max-width: 1040px) {
+      .grid, .row, .metrics { grid-template-columns: 1fr; }
+      header { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="badge">Neutral multi-agent comparison · OpenAI · Gemini · Claude</div>
+        <h1>Agent Workflow Comparator</h1>
+        <div class="sub">Run the same multi-agent prompt against all three providers and compare how they handle handoffs, context carry-over, latency, token usage, and the shape of the final answer. Live mode uses your API keys; demo mode generates a deterministic mock comparison.</div>
+      </div>
+      <div class="status" id="status">Status: <strong>idle</strong></div>
+    </header>
+
+    <div class="grid">
+      <section class="card stack">
+        <div>
+          <label for="scenario">Scenario</label>
+          <textarea id="scenario"></textarea>
+        </div>
+        <div class="row">
+          <div>
+            <label for="mode">Run mode</label>
+            <select id="mode">
+              <option value="auto">Auto (live if keys exist, otherwise demo)</option>
+              <option value="live">Live (require keys)</option>
+              <option value="demo">Demo (mock comparison)</option>
+            </select>
+          </div>
+          <div>
+            <label for="temperature">Temperature</label>
+            <input id="temperature" type="number" min="0" max="1.5" step="0.1" value="0.2" />
+          </div>
+          <div>
+            <label for="maxTokens">Max output tokens</label>
+            <input id="maxTokens" type="number" min="128" max="4096" step="64" value="1400" />
+          </div>
+        </div>
+        <div class="actions">
+          <button id="runBtn">Run comparison</button>
+          <button id="fillBtn" class="secondary">Use sample prompt</button>
+          <button id="clearBtn" class="secondary">Clear results</button>
+          <div class="hint">The app keeps the prompt constant across providers so you can compare the workflow shape, not the wording of the task.</div>
+        </div>
+        <div class="hint" id="keyHint"></div>
+      </section>
+
+      <section class="card stack">
+        <div>
+          <label>Execution summary</label>
+          <div id="overview" class="providers"></div>
+        </div>
+        <div>
+          <label>Comparison notes</label>
+          <div id="notes" class="hint">No run yet.</div>
+        </div>
+      </section>
+    </div>
+
+    <section style="margin-top:20px;" class="card">
+      <label>Provider results</label>
+      <div id="results" class="providers"></div>
+    </section>
+
+    <section style="margin-top:20px;" class="card">
+      <label>Cross-provider comparison table</label>
+      <div style="overflow:auto;">
+        <table class="compare-table" id="compareTable">
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Mode</th>
+              <th>Latency</th>
+              <th>Tokens</th>
+              <th>Handoffs</th>
+              <th>Result shape</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const scenarioEl = document.querySelector('#scenario');
+    const modeEl = document.querySelector('#mode');
+    const tempEl = document.querySelector('#temperature');
+    const maxTokensEl = document.querySelector('#maxTokens');
+    const runBtn = document.querySelector('#runBtn');
+    const fillBtn = document.querySelector('#fillBtn');
+    const clearBtn = document.querySelector('#clearBtn');
+    const statusEl = document.querySelector('#status');
+    const resultsEl = document.querySelector('#results');
+    const overviewEl = document.querySelector('#overview');
+    const notesEl = document.querySelector('#notes');
+    const keyHintEl = document.querySelector('#keyHint');
+    const tableBody = document.querySelector('#compareTable tbody');
+
+    scenarioEl.value = __DEFAULT_SCENARIO__;
+
+    function setStatus(text) {
+      statusEl.innerHTML = `Status: <strong>${escapeHtml(text)}</strong>`;
+    }
+
+    function escapeHtml(input) {
+      return String(input)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function fmtMs(ms) {
+      if (ms == null) return '—';
+      if (ms < 1000) return ms.toFixed(0) + ' ms';
+      return (ms / 1000).toFixed(2) + ' s';
+    }
+
+    function fmtTokens(usage) {
+      if (!usage) return '—';
+      const pieces = [];
+      if (usage.input != null) pieces.push(`in ${usage.input}`);
+      if (usage.output != null) pieces.push(`out ${usage.output}`);
+      if (usage.total != null) pieces.push(`total ${usage.total}`);
+      return pieces.join(' · ') || '—';
+    }
+
+    function renderOverview(data) {
+      const live = data.mode === 'live' ? 'live' : data.mode === 'demo' ? 'demo' : 'auto';
+      overviewEl.innerHTML = `
+        <div class="provider">
+          <h3><span>Mode</span><span class="pill">${escapeHtml(live)}</span></h3>
+          <div class="hint">${escapeHtml(data.notes?.modeNote || '—')}</div>
+        </div>
+        <div class="provider">
+          <h3><span>Fastest</span><span class="pill">${escapeHtml(data.summary?.fastestProvider || '—')}</span></h3>
+          <div class="hint">${escapeHtml(data.summary?.fastestExplanation || '—')}</div>
+        </div>
+        <div class="provider">
+          <h3><span>Most explicit handoffs</span><span class="pill">${escapeHtml(data.summary?.mostExplicitHandoffs || '—')}</span></h3>
+          <div class="hint">${escapeHtml(data.summary?.handoffExplanation || '—')}</div>
+        </div>
+      `;
+    }
+
+    function renderResults(data) {
+      resultsEl.innerHTML = data.results.map((result) => {
+        const usage = result.usage || {};
+        const transcript = result.transcript || [];
+        const turnsHtml = transcript.map((turn, i) => `
+          <div class="turn">
+            <div class="turn-top"><span>#${i + 1} · ${escapeHtml(turn.speaker || 'agent')} · ${escapeHtml(turn.purpose || 'turn')}</span><span>${escapeHtml(turn.role || '')}</span></div>
+            <pre>${escapeHtml(turn.message || '')}</pre>
+          </div>
+        `).join('');
+        const output = result.rawText && result.rawText !== '' ? result.rawText : (result.finalAnswer || '');
+        return `
+          <article class="provider">
+            <h3>
+              <span>${escapeHtml(result.providerLabel)} <span class="pill">${escapeHtml(result.model || 'model')}</span></span>
+              <span class="pill">${escapeHtml(result.status || 'ok')}</span>
+            </h3>
+            <div class="metrics">
+              <div class="metric"><span>Latency</span><strong>${escapeHtml(fmtMs(result.latencyMs))}</strong></div>
+              <div class="metric"><span>Tokens</span><strong>${escapeHtml(fmtTokens(usage))}</strong></div>
+              <div class="metric"><span>Handoffs</span><strong>${escapeHtml(String(result.communication?.handoffs ?? '—'))}</strong></div>
+              <div class="metric"><span>Parse</span><strong>${escapeHtml(result.parsed ? 'JSON' : 'raw')}</strong></div>
+            </div>
+            <div class="tabs">
+              <span class="tag">${escapeHtml(result.mode)}</span>
+              <span class="tag">turns ${escapeHtml(String(transcript.length || 0))}</span>
+              <span class="tag">traceability ${escapeHtml(String(result.communication?.traceabilityScore ?? '—'))}</span>
+              <span class="tag">compression ${escapeHtml(String(result.communication?.compressionScore ?? '—'))}</span>
+            </div>
+            <div class="transcript">${turnsHtml || `<div class="turn"><pre class="error">No transcript returned.</pre></div>`}</div>
+            <div style="margin-top:14px;" class="result"><strong>Final result</strong><br>${escapeHtml(result.finalAnswer || output || '—')}</div>
+            <details style="margin-top:14px;">
+              <summary class="hint">Raw output</summary>
+              <pre style="margin-top:10px; background:#07111d; padding:12px; border-radius:12px; border:1px solid var(--border);">${escapeHtml(result.rawText || '—')}</pre>
+            </details>
+          </article>
+        `;
+      }).join('');
+
+      tableBody.innerHTML = data.results.map((result) => `
+        <tr>
+          <td>${escapeHtml(result.providerLabel)}</td>
+          <td>${escapeHtml(result.mode)}</td>
+          <td>${escapeHtml(fmtMs(result.latencyMs))}</td>
+          <td>${escapeHtml(fmtTokens(result.usage))}</td>
+          <td>${escapeHtml(String(result.communication?.handoffs ?? '—'))}</td>
+          <td>${escapeHtml(result.communication?.shape || '—')}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderNotes(data) {
+      const lines = [];
+      if (data.summary?.sharedObservations?.length) {
+        lines.push('<strong>Shared observations</strong>');
+        lines.push('<ul>' + data.summary.sharedObservations.map((x) => `<li>${escapeHtml(x)}</li>`).join('') + '</ul>');
+      }
+      if (data.summary?.providerDifferences?.length) {
+        lines.push('<strong>Provider differences</strong>');
+        lines.push('<ul>' + data.summary.providerDifferences.map((x) => `<li>${escapeHtml(x)}</li>`).join('') + '</ul>');
+      }
+      notesEl.innerHTML = lines.join('') || 'No notes available.';
+    }
+
+    function updateKeyHint(hint) {
+      keyHintEl.textContent = hint;
+    }
+
+    async function loadBootstrap() {
+      const res = await fetch('/api/bootstrap');
+      const data = await res.json();
+      updateKeyHint(data.keyHint);
+      if (data.defaultMode) modeEl.value = data.defaultMode;
+    }
+
+    async function runComparison() {
+      setStatus('running comparison…');
+      runBtn.disabled = true;
+      try {
+        const payload = {
+          scenario: scenarioEl.value,
+          mode: modeEl.value,
+          temperature: Number(tempEl.value),
+          maxOutputTokens: Number(maxTokensEl.value)
+        };
+        const res = await fetch('/api/compare', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Comparison failed');
+        window.__last = data;
+        renderOverview(data);
+        renderResults(data);
+        renderNotes(data);
+        setStatus(`done · ${data.mode}`);
+      } catch (err) {
+        setStatus('failed');
+        resultsEl.innerHTML = `<article class="provider"><h3><span>Error</span></h3><pre class="error">${escapeHtml(err.message || String(err))}</pre></article>`;
+      } finally {
+        runBtn.disabled = false;
+      }
+    }
+
+    fillBtn.addEventListener('click', () => { scenarioEl.value = __DEFAULT_SCENARIO__; });
+    clearBtn.addEventListener('click', () => {
+      resultsEl.innerHTML = '';
+      overviewEl.innerHTML = '';
+      tableBody.innerHTML = '';
+      notesEl.textContent = 'No run yet.';
+      setStatus('idle');
+    });
+    runBtn.addEventListener('click', runComparison);
+
+    loadBootstrap().catch(() => updateKeyHint('Could not load bootstrap data.')).finally(() => setStatus('idle'));
+  </script>
+</body>
+</html>
